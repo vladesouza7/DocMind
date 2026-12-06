@@ -1,15 +1,18 @@
 # Dependencies
 node_modules/
+.venv/
 
 # Build output
 apps/web/dist/
-apps/api/bin/
-*.exe
-*.test
-*.out
 *.tsbuildinfo
 coverage/
 .vite/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
 
 # Environment
 .env
