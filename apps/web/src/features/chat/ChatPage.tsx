@@ -12,6 +12,14 @@ import RichText from './RichText'
 import { useToast } from '../../shared/ui/Toast'
 import { useChats, type ChatMessage } from '../history/historyStore'
 import { useDocNames } from '../documents/useDocNames'
+import ScopeMenu, { useScope } from './ScopeMenu'
+import GenerateWikiModal from '../wiki/GenerateWikiModal'
+import { selectWikiPage, useWikiAvailable } from '../wiki/wikiState'
+import type { Filters } from '../../shared/api/types'
+
+// Uma saudação, um agradecimento, um elogio ou uma despedida (ADR-0036): o servidor responde sem
+// buscar nos documentos, com grounded false e sem fontes. Não é um "não encontrei".
+const SOCIAL_PROMPT = 'social_reply'
 
 // Inícios de pergunta: preenchem o campo para o usuário completar.
 const STARTERS = [
@@ -66,9 +74,9 @@ function rephrasings(q: string, topTitle?: string): string[] {
 }
 
 // Quando o modelo responde "não encontrei", busca os trechos mais parecidos para mostrar ao usuário.
-async function findRelated(api: Api, slug: string, q: string): Promise<SearchHit[]> {
+async function findRelated(api: Api, slug: string, q: string, filters: Filters | null): Promise<SearchHit[]> {
   try {
-    const { results } = await api.search(slug, q, 5, null)
+    const { results } = await api.search(slug, q, 5, null, filters)
     const max = results[0]?.score ?? 0
     return results.filter((h) => h.score >= max * 0.6).slice(0, 3)
   } catch {
@@ -80,6 +88,10 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
   const toast = useToast()
   const chat = useChats(kb.slug)
   const docNames = useDocNames(kb.slug)
+  const scopeState = useScope(api, kb.slug)
+  const scope = scopeState.scope
+  const wiki = useWikiAvailable(api, kb.slug)
+  const [wikiSubject, setWikiSubject] = useState<string | null>(null)
   const messages = chat.active?.messages ?? []
   // Conversa que está recebendo a resposta em andamento (não muda se o usuário trocar de conversa).
   const convRef = useRef<string | null>(null)
@@ -123,17 +135,23 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
   async function ask(text?: string) {
     const q = (text ?? question).trim()
     if (!q || loading) return
+    if (!scope.ok) {
+      toast('error', 'Marque pelo menos um arquivo em “Fontes da resposta”.')
+      return
+    }
     setQuestion('')
     if (inputRef.current) inputRef.current.style.height = 'auto'
     setLoading(true)
     convRef.current = chat.ensure(q)
     setMessages((l) => [...l, { role: 'user', text: q }, { role: 'assistant', text: '' }])
-    const body = { question: q, top_k: depth ? +depth : null, language: language || null }
+    const filters = scope.filters
+    const body = { question: q, top_k: depth ? +depth : null, language: language || null, filters }
     const details = (a: { model: string; usage: { input_tokens: number; output_tokens: number } }) =>
       `Modelo ${a.model} · ${a.usage.input_tokens} tokens de entrada, ${a.usage.output_tokens} de saída`
     let grounded: boolean | undefined
+    let social = false
     // A busca de trechos (rápida) já sai junto com a pergunta, caso precise da segunda chance.
-    const relatedP = findRelated(api, kb.slug, q)
+    const relatedP = findRelated(api, kb.slug, q, filters)
     const ctrl = new AbortController()
     abortRef.current = ctrl
     try {
@@ -144,15 +162,17 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
           onCitations: (c) => patchLast({ citations: c }),
           onDone: (a) => {
             grounded = a.grounded
-            patchLast({ text: a.answer, grounded: a.grounded, details: details(a) })
+            social = a.prompt_name === SOCIAL_PROMPT
+            patchLast({ text: a.answer, grounded: social ? undefined : a.grounded, social, details: details(a) })
           },
         }, ctrl.signal)
       } else {
-        const a = await api.query(kb.slug, body.question, body.top_k, body.language)
+        const a = await api.query(kb.slug, body.question, body.top_k, body.language, undefined, filters)
         grounded = a.grounded
-        patchLast({ text: a.answer, citations: a.citations, grounded: a.grounded, details: details(a) })
+        social = a.prompt_name === SOCIAL_PROMPT
+        patchLast({ text: a.answer, citations: a.citations, grounded: social ? undefined : a.grounded, social, details: details(a) })
       }
-      if (grounded === false) {
+      if (grounded === false && !social) {
         // Segunda chance: refaz a pergunta de outras formas, todas ao mesmo tempo,
         // e fica com a primeira que vier com fonte (as demais são canceladas).
         patchLast((m) => ({ retrying: true, firstAnswer: m.text, text: '', citations: undefined, grounded: undefined }))
@@ -161,7 +181,7 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
         const ctrls = alts.map(() => new AbortController())
         const stopAll = () => ctrls.forEach((c) => c.abort())
         ctrl.signal.addEventListener('abort', stopAll)
-        const best = await firstGrounded(alts.map((alt, k) => api.query(kb.slug, alt, body.top_k, body.language, ctrls[k].signal)))
+        const best = await firstGrounded(alts.map((alt, k) => api.query(kb.slug, alt, body.top_k, body.language, ctrls[k].signal, filters)))
         stopAll()
         if (ctrl.signal.aborted) throw new DOMException('Interrompido', 'AbortError')
         if (best) {
@@ -250,6 +270,7 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
           <div className="composer-bar">
             <ChipMenu up icon="stack-line" label="Nível de detalhe" value={depth} onChange={setDepth} options={DEPTHS} />
             <ChipMenu up icon="translate-2" label="Idioma da resposta" value={language} onChange={setLanguage} options={LANGUAGES} />
+            <ScopeMenu state={scopeState} />
             <span className="grow" />
             {loading ? (
               <button type="button" className="send-btn stop" onClick={() => abortRef.current?.abort()} aria-label="Parar" title="Parar">
@@ -367,8 +388,21 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
                         <button type="button" className="icon-btn sm" aria-label="Perguntar de novo" title="Perguntar de novo" onClick={() => retry(i)} disabled={loading}>
                           <Icon name="refresh-line" />
                         </button>
+                        {wiki && !m.social && !m.error && messages[i - 1]?.role === 'user' && (
+                          <button
+                            type="button"
+                            className="icon-btn sm"
+                            aria-label="Salvar na wiki"
+                            title="Salvar na wiki: gera uma página sobre esta pergunta"
+                            onClick={() => setWikiSubject(messages[i - 1].text)}
+                            disabled={loading}
+                          >
+                            <Icon name="book-marked-line" />
+                          </button>
+                        )}
                         {m.grounded === true && <span className="answer-meta ok"><Icon name="shield-check-line" />{plural(m.citations?.length || 1, 'fonte', 'fontes')}</span>}
-                        {m.grounded === false && <span className="answer-meta warn"><Icon name="error-warning-line" />Fora dos documentos</span>}
+                        {m.grounded === false && !m.social && <span className="answer-meta warn"><Icon name="error-warning-line" />Fora dos documentos</span>}
+                        {m.details && <span className="answer-meta" title={m.details}><Icon name="information-line" /></span>}
                       </div>
                     )}
                   </div>
@@ -379,6 +413,20 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
       </div>
       {composer}
         </>
+      )}
+      {wikiSubject != null && (
+        <GenerateWikiModal
+          api={api}
+          slug={kb.slug}
+          initialSubject={wikiSubject}
+          showPath={false}
+          onClose={() => setWikiSubject(null)}
+          onDone={(page) => {
+            setWikiSubject(null)
+            selectWikiPage(kb.slug, page.path)
+            toast('success', `Página ${page.path} salva. Abra a Wiki no menu para ler.`)
+          }}
+        />
       )}
     </div>
   )

@@ -5,12 +5,14 @@ import type { KnowledgeBase } from '../../shared/api/types'
 import HistoryList from '../../features/history/HistoryList'
 import Mascot from '../../shared/ui/Mascot'
 
-export type Section = 'chat' | 'docs' | 'search' | 'settings'
+export type Section = 'chat' | 'docs' | 'search' | 'wiki' | 'graph' | 'settings'
 
 export const SECTIONS: { id: Section; label: string; icon: string; description: string }[] = [
   { id: 'chat', label: 'Perguntar', icon: 'chat-smile-3-line', description: 'Converse com seus documentos' },
   { id: 'docs', label: 'Documentos', icon: 'file-copy-2-line', description: 'Envie e organize arquivos' },
   { id: 'search', label: 'Buscar trechos', icon: 'search-line', description: 'Encontre partes dos documentos' },
+  { id: 'wiki', label: 'Wiki', icon: 'book-shelf-line', description: 'Páginas escritas a partir dos documentos' },
+  { id: 'graph', label: 'Grafo', icon: 'share-circle-line', description: 'Entidades e relações dos documentos' },
   { id: 'settings', label: 'Configurações', icon: 'settings-3-line', description: 'Aparência, conexão e uso' },
 ]
 

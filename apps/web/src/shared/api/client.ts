@@ -1,9 +1,9 @@
 import type {
-  AnswerOut, Citation, DeletionOut, DocumentOut, IngestOut, Job,
-  KnowledgeBase, SearchOut, Usage,
+  AnswerOut, Citation, DeletionOut, DocumentOut, Filters, GraphMode, GraphReindexOut, GraphSearchOut,
+  IngestOut, Job, KnowledgeBase, SearchOut, Usage, WikiLintOut, WikiPage,
 } from './types'
 
-/** Todas as chamadas passam pelo backend Go, que repassa /api para a Vlade-RAG. */
+/** Todas as chamadas passam pelo backend Python (apps/api), que repassa /api para a Vlade-RAG. */
 const API_BASE = '/api'
 
 /** Cabeçalho que escolhe outro servidor da API (vazio = padrão do backend). */
@@ -91,22 +91,29 @@ export function createApi(cfg: ApiConfig) {
       request<DeletionOut>(`${kb(slug)}/documents/${id}?confirm=${confirm}`, { method: 'DELETE' }),
     getJob: (id: string) => request<Job>(`/v1/jobs/${id}`),
 
-    search: (slug: string, query: string, topK: number, rerank: boolean | null) =>
+    search: (slug: string, query: string, topK: number, rerank: boolean | null, filters: Filters | null = null) =>
       request<SearchOut>(`${kb(slug)}/search`, {
         method: 'POST',
-        body: JSON.stringify({ query, top_k: topK, rerank }),
+        body: JSON.stringify({ query, top_k: topK, rerank, filters }),
       }),
-    query: (slug: string, question: string, topK: number | null, language: string | null, signal?: AbortSignal) =>
+    query: (
+      slug: string,
+      question: string,
+      topK: number | null,
+      language: string | null,
+      signal?: AbortSignal,
+      filters: Filters | null = null,
+    ) =>
       request<AnswerOut>(`${kb(slug)}/query`, {
         method: 'POST',
         signal,
-        body: JSON.stringify({ question, top_k: topK, language, stream: false }),
+        body: JSON.stringify({ question, top_k: topK, language, filters, stream: false }),
       }),
 
     /** Resposta em streaming (SSE sobre POST): eventos delta, replace, citations, done, error. */
     async queryStream(
       slug: string,
-      body: { question: string; top_k: number | null; language: string | null },
+      body: { question: string; top_k: number | null; language: string | null; filters: Filters | null },
       handlers: {
         onDelta: (t: string) => void
         onReplace: (t: string) => void
@@ -151,6 +158,24 @@ export function createApi(cfg: ApiConfig) {
     },
 
     usage: () => request<Usage>('/v1/usage'),
+
+    // LLM-Wiki (ADR-0033): páginas OKF que o modelo da pasta escreve a partir dos documentos.
+    wikiPages: (slug: string) => request<WikiPage[]>(`${kb(slug)}/wiki/pages`),
+    wikiSynthesize: (slug: string, subject: string, path?: string) =>
+      request<WikiPage>(`${kb(slug)}/wiki/synthesize`, {
+        method: 'POST',
+        body: JSON.stringify(path ? { subject, path } : { subject }),
+      }),
+    wikiLint: (slug: string) => request<WikiLintOut>(`${kb(slug)}/wiki/lint`, { method: 'POST' }),
+
+    // Grafo de conhecimento (ADR-0032).
+    graphSearch: (slug: string, query: string, mode: GraphMode | null, topK: number | null) =>
+      request<GraphSearchOut>(`${kb(slug)}/graph/search`, {
+        method: 'POST',
+        body: JSON.stringify({ query, mode, top_k: topK }),
+      }),
+    graphReindex: (slug: string, confirm: boolean) =>
+      request<GraphReindexOut>(`${kb(slug)}/graph/reindex?confirm=${confirm}`, { method: 'POST' }),
   }
 }
 

@@ -9,6 +9,8 @@ export interface ChatMessage {
   text: string
   citations?: Citation[]
   grounded?: boolean
+  /** Resposta a uma saudação, um agradecimento ou um elogio: sem busca e sem fontes (ADR-0036). */
+  social?: boolean
   details?: string
   error?: string
   stopped?: boolean

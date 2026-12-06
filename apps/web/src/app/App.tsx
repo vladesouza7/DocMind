@@ -13,6 +13,8 @@ import ChatPage from '../features/chat/ChatPage'
 import DocumentsPage from '../features/documents/DocumentsPage'
 import SearchPage from '../features/search/SearchPage'
 import SettingsPage from '../features/settings/SettingsPage'
+import WikiScreen from '../features/wiki/WikiScreen'
+import GraphScreen from '../features/graph/GraphScreen'
 import type { KnowledgeBase } from '../shared/api/types'
 import { useCredentials } from '../features/auth/credentials'
 
@@ -99,6 +101,10 @@ export default function App() {
     content = <ChatPage key={kb.slug} api={api} kb={kb} onGoDocs={() => go('docs')} />
   } else if (section === 'docs') {
     content = <DocumentsPage key={kb.slug} api={api} kb={kb} />
+  } else if (section === 'wiki') {
+    content = <WikiScreen key={kb.slug} api={api} kb={kb} />
+  } else if (section === 'graph') {
+    content = <GraphScreen key={kb.slug} api={api} kb={kb} />
   } else {
     content = <SearchPage key={kb.slug} api={api} kb={kb} />
   }

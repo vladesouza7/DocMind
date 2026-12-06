@@ -116,6 +116,61 @@ export interface LocalDoc {
   jobId: string
   jobStatus: JobStatus
   error?: string
+  /** Erro original da API (código e mensagem em inglês). */
+  errorDetail?: string
   skipped: boolean
   uploadedAt: string
+  /** Job graph_index criado depois da ingestão, quando a pasta usa o grafo. */
+  graphJobId?: string
+}
+
+/** Filtro de metadados dos trechos: {"k": v}, {"k": {"in": [...]}}; chaves no topo combinam com E. */
+export type Filters = Record<string, unknown>
+
+// ---------------------------------------------------------- grafo de conhecimento (ADR-0032)
+
+export type GraphMode = 'local' | 'global' | 'hybrid' | 'mix' | 'naive'
+
+export interface GraphEntity {
+  name: string
+  type: string
+  description: string
+}
+
+export interface GraphRelation {
+  source: string
+  target: string
+  keywords: string
+  description: string
+  weight: number
+}
+
+export interface GraphSearchOut {
+  entities: GraphEntity[]
+  relations: GraphRelation[]
+  chunks: SearchHit[]
+  trace_id: string | null
+}
+
+export interface GraphReindexOut {
+  executed: boolean
+  documents: number
+  jobs: number
+}
+
+// ------------------------------------------------------------------ LLM-Wiki (ADR-0033)
+
+export interface WikiPage {
+  path: string
+  type: string
+  title: string | null
+  description: string | null
+  /** Página inteira: frontmatter OKF e corpo em Markdown. */
+  content: string
+}
+
+export interface WikiLintOut {
+  pages: number
+  links: number
+  problems: string[]
 }

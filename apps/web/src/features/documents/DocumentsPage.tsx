@@ -5,11 +5,12 @@ import { friendlyError } from '../../shared/lib/errors'
 import { useStored } from '../../shared/hooks/useStored'
 import { notifyKbChanged } from '../knowledge-bases/useKnowledgeBases'
 import type { DeletionOut, DocumentOut, Job, JobStatus, KnowledgeBase, LocalDoc } from '../../shared/api/types'
-import { Alert, Badge, Button, Icon, Modal, type Tone } from '../../shared/ui'
+import { Alert, Badge, Button, Disclosure, Icon, Modal, type Tone } from '../../shared/ui'
 import { useToast } from '../../shared/ui/Toast'
+import { FILE_KEY, OKF_EXAMPLE, newFileId } from '../../shared/lib/okf'
 import { useDocNames } from './useDocNames'
-
-const FINAL = new Set(['succeeded', 'failed', 'cancelled'])
+import { downloadText } from '../../shared/lib/download'
+import { FINAL_JOB as FINAL, graphJobOf, jobFailure } from './jobMessages'
 
 // Separa o nome da extensão (".pdf", ".md"…): ao renomear, só o nome muda.
 const EXT = /\.[a-z0-9]{1,8}$/i
@@ -65,6 +66,8 @@ function mergeServer(cur: LocalDoc[], server: DocumentOut[]): LocalDoc[] {
       jobId: l?.jobId ?? '',
       jobStatus: jobRunning && status !== 'succeeded' ? l!.jobStatus : status,
       error: status === 'succeeded' ? undefined : l?.error,
+      errorDetail: status === 'succeeded' ? undefined : l?.errorDetail,
+      graphJobId: l?.graphJobId,
       skipped: l?.skipped ?? false,
       uploadedAt: s.created_at ?? l?.uploadedAt ?? new Date().toISOString(),
     }
@@ -74,10 +77,10 @@ function mergeServer(cur: LocalDoc[], server: DocumentOut[]): LocalDoc[] {
   return [...onlyLocal, ...fromServer]
 }
 
-function jobError(job: Job): string | undefined {
-  const e = job.error ?? job.steps.find((s) => s.error)?.error
-  if (!e) return undefined
-  return String(e.message ?? e.detail ?? JSON.stringify(e))
+// Situação do job → campos da lista: explicação da falha e job do grafo.
+function fromJob(job: Job): Pick<LocalDoc, 'jobStatus' | 'error' | 'errorDetail' | 'graphJobId'> {
+  const failure = jobFailure(job)
+  return { jobStatus: job.status, error: failure?.message, errorDetail: failure?.technical, graphJobId: graphJobOf(job) }
 }
 
 export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase }) {
@@ -136,7 +139,7 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
         try {
           const job = await api.getJob(d.jobId)
           if (job.status === d.jobStatus) continue
-          update(d.id, { jobStatus: job.status, error: jobError(job) })
+          update(d.id, fromJob(job))
           if (job.status === 'succeeded') ok.push(d.title)
           if (job.status === 'failed' || job.status === 'cancelled') failed.push(d.title)
         } catch {
@@ -164,10 +167,11 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
     let sent = 0
     for (const [i, file] of list.entries()) {
       try {
-        const res = await api.upload(kb.slug, file, {})
+        // A chave FILE_KEY permite escolher no chat quais arquivos entram na resposta.
+        const res = await api.upload(kb.slug, file, { metadata: JSON.stringify({ [FILE_KEY]: newFileId() }) })
         const entry: LocalDoc = {
           id: res.document_id, title: file.name, filename: file.name, size: file.size,
-          jobId: res.job.id, jobStatus: res.job.status, error: jobError(res.job), skipped: res.skipped, uploadedAt: new Date().toISOString(),
+          jobId: res.job.id, ...fromJob(res.job), skipped: res.skipped, uploadedAt: new Date().toISOString(),
         }
         setDocs((cur) => [entry, ...cur.filter((d) => d.id !== entry.id)])
         sent++
@@ -296,6 +300,17 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
         {over ? 'Solte para enviar' : busy ? 'Enviando arquivos…' : 'Arraste arquivos para cá ou clique para escolher'}
       </button>
 
+      <Disclosure title="Documento OKF: Markdown com tipo, status e título" icon="file-list-3-line">
+        <p className="small muted">
+          Um arquivo Markdown pode começar com um cabeçalho OKF v0.2. O servidor usa o <code>title</code> como nome do documento e grava os campos
+          nos trechos. No chat, o filtro OKF usa os campos <code>type</code> e <code>status</code>.
+        </p>
+        <pre className="code-block">{OKF_EXAMPLE}</pre>
+        <div>
+          <Button size="sm" icon="download-2-line" onClick={() => downloadText('exemplo-okf.md', OKF_EXAMPLE)}>Baixar o exemplo</Button>
+        </div>
+      </Disclosure>
+
       {docs.length > 0 && (
         <div className="doc-filters" role="group" aria-label="Mostrar documentos">
           {([
@@ -352,7 +367,8 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
                     {' · '}{formatDate(d.uploadedAt)}
                     {d.skipped && ' · já existia'}
                   </span>
-                  {d.error && <span className="small danger-text">{d.error}</span>}
+                  {d.error && <span className="small danger-text" title={d.errorDetail}>{d.error}</span>}
+                  {d.errorDetail && <span className="small muted mono">Detalhe técnico: {d.errorDetail}</span>}
                 </button>
                 )}
                 <span className={`status ${st.tone}`}>
