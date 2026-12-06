@@ -1,24 +1,29 @@
-GO_IMAGE := golang:1.25-alpine
-GO       := docker run --rm -v $(CURDIR)/apps/api:/src -v docmind-gocache:/root/.cache -w /src $(GO_IMAGE)
+.PHONY: install dev dev-api dev-web test lint up down
 
-.PHONY: install dev-api dev-web test lint up down
+# Cria o .env a partir do exemplo na primeira vez.
+.env:
+	cp .env.example .env
 
-install:
+install: .env
+	cd apps/api && uv sync
 	cd apps/web && npm ci
 
-dev-api:
-	docker run --rm -it --name docmind-api --network host --env-file .env \
-		-v $(CURDIR)/apps/api:/src -v docmind-gocache:/root/.cache -w /src $(GO_IMAGE) go run ./cmd/api
+# Sobe o backend e a interface juntos; Ctrl+C encerra os dois.
+dev: .env
+	@trap 'kill 0' INT TERM EXIT; $(MAKE) --no-print-directory dev-api & $(MAKE) --no-print-directory dev-web & wait
+
+dev-api: .env
+	cd apps/api && uv run --env-file ../../.env docmind-api
 
 dev-web:
 	cd apps/web && npm run dev
 
 test:
-	$(GO) go test ./...
-	cd apps/web && npx tsc -p .
+	cd apps/api && uv run pytest
+	cd apps/web && npx tsc -b
 
 lint:
-	$(GO) sh -c 'test -z "$$(gofmt -l .)" && go vet ./...'
+	cd apps/api && uv run ruff check . && uv run ruff format --check .
 
 up:
 	docker compose up -d --build
