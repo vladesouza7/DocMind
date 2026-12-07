@@ -10,6 +10,7 @@ import { useToast } from '../../shared/ui/Toast'
 import { useDocNames } from '../documents/useDocNames'
 import { FINAL_JOB, jobFailure } from '../documents/jobMessages'
 import GraphView, { colorOf } from './GraphView'
+import { Description } from './Description'
 
 const MODES = [
   { value: '', label: 'Modo da pasta', hint: 'Usa o modo configurado na pasta' },
@@ -214,7 +215,7 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
                     <tr key={e.name}>
                       <td><i className="dot" style={{ background: colorOf(e.type) }} /> {e.name}</td>
                       <td>{e.type}</td>
-                      <td>{e.description}</td>
+                      <td><Description text={e.description} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -232,7 +233,7 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
                       <td>{r.source}</td>
                       <td>{r.target}</td>
                       <td>{r.keywords}</td>
-                      <td>{r.description}</td>
+                      <td><Description text={r.description} /></td>
                       <td className="num">{r.weight.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}</td>
                     </tr>
                   ))}

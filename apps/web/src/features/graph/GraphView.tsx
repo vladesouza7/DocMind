@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { GraphEntity, GraphRelation } from '../../shared/api/types'
+import { Description } from './Description'
 
 const W = 860
 const H = 520
@@ -200,14 +201,14 @@ export default function GraphView({ entities, relations }: { entities: GraphEnti
             <button type="button" className="icon-btn sm" aria-label="Fechar detalhes" onClick={() => setActive(null)}><i className="ri-close-line" /></button>
           </div>
           {sel.type && <div className="small muted">{sel.type}</div>}
-          {sel.description && <p>{sel.description}</p>}
+          <Description text={sel.description} className="graph-desc-text" />
           {selRelations.length > 0 && (
             <ul>
               {selRelations.map((r, i) => (
                 <li key={i}>
                   <b>{r.source === sel.id ? `→ ${r.target}` : `← ${r.source}`}</b>
                   {r.keywords && <span className="muted"> · {r.keywords}</span>}
-                  {r.description && <div className="small">{r.description}</div>}
+                  <Description text={r.description} className="small" />
                 </li>
               ))}
             </ul>

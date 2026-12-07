@@ -500,6 +500,10 @@
 .graph-detail b { color: var(--heading); }
 .graph-detail p { line-height: 1.55; }
 .graph-detail ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.5rem; }
+.graph-desc { margin: 0; padding-left: 1.125rem; list-style: disc; display: flex; flex-direction: column; gap: 0.25rem; }
+.graph-desc li::marker { color: var(--muted); }
+.graph-detail ul.graph-desc { padding: 0 0 0 1.125rem; border-top: 0; list-style: disc; gap: 0.25rem; }
+.graph-desc-text { line-height: 1.55; }
 .graph-table { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
 .graph-table summary { padding: 0.75rem 1rem; font-weight: 650; color: var(--heading); cursor: pointer; font-size: 0.9375rem; }
 .graph-table table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
