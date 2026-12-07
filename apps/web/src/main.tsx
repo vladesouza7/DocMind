@@ -7,6 +7,7 @@ import './styles/layout.css'
 import './styles/components.css'
 import App from './app/App'
 import { ToastProvider } from './shared/ui/Toast'
+import { applyFavicon } from './shared/ui/Mascot'
 
 // Aplica tema e tamanho do texto salvos antes da primeira renderização (evita piscar).
 function applySavedPreferences() {
@@ -23,6 +24,7 @@ function applySavedPreferences() {
   document.documentElement.dataset.text = read('vrag.textSize') ?? 'md'
 }
 applySavedPreferences()
+applyFavicon()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

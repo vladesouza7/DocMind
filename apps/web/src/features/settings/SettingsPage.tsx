@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Api } from '../../shared/api/client'
 import { useDefaultServer } from '../../shared/hooks/useDefaultServer'
 import { formatBytes } from '../../shared/lib/format'
@@ -9,6 +9,7 @@ import ConnectionForm from '../auth/ConnectionForm'
 import { THEME_OPTIONS } from '../../app/layout/ThemeMenu'
 import { Alert, Button, Card, CardHead, Field, Icon, Modal, PageHead, ProgressBar, Segmented } from '../../shared/ui'
 import { useToast } from '../../shared/ui/Toast'
+import { MASCOT_KEYS, PRESETS, PRESET_IDS, PresetMascot, imageToIcon, setMascotChoice, useMascotChoice } from '../../shared/ui/Mascot'
 import type { Credentials } from '../auth/credentials'
 
 const TEXT_OPTIONS: { value: TextSize; label: string }[] = [
@@ -16,6 +17,51 @@ const TEXT_OPTIONS: { value: TextSize; label: string }[] = [
   { value: 'lg', label: 'Grande' },
   { value: 'xl', label: 'Muito grande' },
 ]
+
+const MAX_IMAGE = 5 << 20
+
+function MascotPicker() {
+  const toast = useToast()
+  const choice = useMascotChoice()
+  const input = useRef<HTMLInputElement>(null)
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) return toast('error', 'Escolha um arquivo de imagem (PNG, JPG, SVG ou WebP).')
+    if (file.size > MAX_IMAGE) return toast('error', 'A imagem passa de 5 MB. Escolha uma menor.')
+    try {
+      setMascotChoice({ kind: 'image', src: await imageToIcon(file) })
+      toast('success', 'Ícone atualizado.')
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Não foi possível usar essa imagem.')
+    }
+  }
+
+  return (
+    <div className="mascot-picker" role="radiogroup" aria-label="Ícone">
+      {PRESET_IDS.map((id) => (
+        <button key={id} type="button" role="radio" className="mascot-option" aria-checked={choice.kind === 'preset' && choice.id === id} onClick={() => setMascotChoice({ kind: 'preset', id })}>
+          <PresetMascot id={id} size={40} />
+          <span>{PRESETS[id].label}</span>
+        </button>
+      ))}
+      <button type="button" role="radio" className="mascot-option" aria-checked={choice.kind === 'image'} onClick={() => input.current?.click()} title="Enviar uma imagem">
+        {choice.kind === 'image' ? <img className="mascot-img" src={choice.src} width={40} height={40} alt="" /> : <span className="mascot-upload"><Icon name="image-add-line" /></span>}
+        <span>{choice.kind === 'image' ? 'Trocar' : 'Imagem'}</span>
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          upload(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+    </div>
+  )
+}
 
 function Meter({ label, value, max, fmt = (n: number) => n.toLocaleString('pt-BR') }: { label: string; value: number; max: number | null; fmt?: (n: number) => string }) {
   return (
@@ -109,6 +155,13 @@ export default function SettingsPage({ api, prefs, cred, onDisconnect }: Props) 
         </div>
         <div className="setting">
           <div>
+            <h3>Ícone</h3>
+            <p>Aparece no menu, na tela inicial e na aba do navegador.</p>
+          </div>
+          <MascotPicker />
+        </div>
+        <div className="setting">
+          <div>
             <h3>Tamanho do texto</h3>
           </div>
           <Segmented label="Tamanho do texto" value={prefs.textSize} onChange={prefs.setTextSize} options={TEXT_OPTIONS} />
@@ -153,7 +206,7 @@ export default function SettingsPage({ api, prefs, cred, onDisconnect }: Props) 
             icon="eraser-line"
             onClick={() => {
               if (!window.confirm('Apagar todos os dados salvos neste navegador? Você precisará informar a chave de acesso de novo.')) return
-              Object.keys(localStorage).filter((k) => k.startsWith('vrag.') && k !== 'vrag.theme' && k !== 'vrag.textSize').forEach((k) => localStorage.removeItem(k))
+              Object.keys(localStorage).filter((k) => k.startsWith('vrag.') && !['vrag.theme', 'vrag.textSize', ...MASCOT_KEYS].includes(k)).forEach((k) => localStorage.removeItem(k))
               window.location.reload()
             }}
           >
