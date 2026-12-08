@@ -11,12 +11,14 @@ import { useToast } from '../../shared/ui/Toast'
 import RichText from '../chat/RichText'
 import GenerateWikiModal from './GenerateWikiModal'
 import { markWikiAvailable, wikiSelectedKey } from './wikiState'
+import { useAccess } from '../auth/access'
 
 const fileName = (path: string) => path.split('/').pop() || path
 
 /** LLM-Wiki (ADR-0033): páginas OKF que o modelo da pasta escreve a partir dos documentos, com citações. */
 export default function WikiScreen({ api, kb }: { api: Api; kb: KnowledgeBase }) {
   const toast = useToast()
+  const canWrite = useAccess().can('writer')
   const [pages, setPages] = useState<WikiPage[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useStored<string | null>(wikiSelectedKey(kb.slug), null)
@@ -80,7 +82,7 @@ export default function WikiScreen({ api, kb }: { api: Api; kb: KnowledgeBase })
         </div>
         <div className="docs-actions">
           <Button icon="stethoscope-line" loading={linting} disabled={!pages.length} onClick={runLint}>Verificar a wiki</Button>
-          <Button variant="primary" icon="quill-pen-line" onClick={() => setGenerating(true)}>Gerar página</Button>
+          {canWrite && <Button variant="primary" icon="quill-pen-line" onClick={() => setGenerating(true)}>Gerar página</Button>}
         </div>
       </header>
 
@@ -103,9 +105,11 @@ export default function WikiScreen({ api, kb }: { api: Api; kb: KnowledgeBase })
           <EmptyState
             icon="book-shelf-line"
             title="A wiki desta pasta está vazia"
-            actions={<Button variant="primary" icon="quill-pen-line" onClick={() => setGenerating(true)}>Gerar a primeira página</Button>}
+            actions={canWrite && <Button variant="primary" icon="quill-pen-line" onClick={() => setGenerating(true)}>Gerar a primeira página</Button>}
           >
-            Escolha um tema e o modelo escreve uma página a partir dos documentos. No chat, cada resposta também tem o botão “Salvar na wiki”.
+            {canWrite
+              ? 'Escolha um tema e o modelo escreve uma página a partir dos documentos. No chat, cada resposta também tem o botão “Salvar na wiki”.'
+              : 'Esta chave só lê a wiki. Para gerar páginas, conecte com uma chave que tenha o papel writer ou admin.'}
           </EmptyState>
         </Card>
       ) : (

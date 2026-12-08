@@ -11,6 +11,7 @@ import { Alert, Button, Card, CardHead, Field, Icon, Modal, PageHead, ProgressBa
 import { useToast } from '../../shared/ui/Toast'
 import { MASCOT_KEYS, PRESETS, PRESET_IDS, PresetMascot, imageToIcon, setMascotChoice, useMascotChoice } from '../../shared/ui/Mascot'
 import type { Credentials } from '../auth/credentials'
+import { roleLabel, useAccess } from '../auth/access'
 
 const TEXT_OPTIONS: { value: TextSize; label: string }[] = [
   { value: 'md', label: 'Normal' },
@@ -103,6 +104,7 @@ function SecretRow({ icon, label, value, shown, onToggle, onEdit }: { icon: stri
 
 export default function SettingsPage({ api, prefs, cred, onDisconnect }: Props) {
   const toast = useToast()
+  const access = useAccess()
   const apiKey = cred.apiKey
   // Senha confirmada vale enquanto a página estiver aberta; nada disso é salvo.
   const [unlocked, setUnlocked] = useState(false)
@@ -177,6 +179,11 @@ export default function SettingsPage({ api, prefs, cred, onDisconnect }: Props) 
             <SecretRow icon="server-line" label="Servidor" value={cred.server || defaultServer} shown={shown.server} onToggle={() => toggle('server')} onEdit={() => setChanging('server')} />
             <SecretRow icon="key-2-line" label="Chave de acesso" value={apiKey} shown={shown.key} onToggle={() => toggle('key')} onEdit={() => setChanging('key')} />
           </div>
+          {access.roles && (
+            <p className="card-pad small muted key-role">
+              <Icon name="user-settings-line" /> Permissão desta chave: {roleLabel(access.roles)}.
+            </p>
+          )}
         </Card>
 
         <Card>

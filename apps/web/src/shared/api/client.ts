@@ -1,6 +1,6 @@
 import type {
   AnswerOut, Citation, DeletionOut, DocumentOut, Filters, GraphMode, GraphReindexOut, GraphSearchOut,
-  IngestOut, Job, KnowledgeBase, SearchOut, Usage, WikiLintOut, WikiPage,
+  IngestOut, Job, KnowledgeBase, Me, SearchOut, Usage, WikiLintOut, WikiPage,
 } from './types'
 
 /** Todas as chamadas passam pelo backend Python (apps/api), que repassa /api para a Vlade-RAG. */
@@ -158,6 +158,8 @@ export function createApi(cfg: ApiConfig) {
     },
 
     usage: () => request<Usage>('/v1/usage'),
+    /** Papéis da chave. Servidores antigos respondem 404. */
+    me: () => request<Me>('/v1/me'),
 
     // LLM-Wiki (ADR-0033): páginas OKF que o modelo da pasta escreve a partir dos documentos.
     wikiPages: (slug: string) => request<WikiPage[]>(`${kb(slug)}/wiki/pages`),

@@ -100,6 +100,16 @@ export interface AnswerOut {
   trace_id: string | null
 }
 
+/** Papel de uma chave. admin inclui writer, que inclui reader. */
+export type Role = 'reader' | 'writer' | 'admin'
+
+/** Quem é a chave (GET /v1/me). */
+export interface Me {
+  tenant_id: string
+  principal_id: string
+  roles: Role[]
+}
+
 export interface Usage {
   documents: number
   bytes: number
@@ -156,6 +166,8 @@ export interface GraphReindexOut {
   executed: boolean
   documents: number
   jobs: number
+  /** Tarefas criadas pela remontagem. Servidores antigos não mandam este campo. */
+  job_ids?: string[]
 }
 
 // ------------------------------------------------------------------ LLM-Wiki (ADR-0033)

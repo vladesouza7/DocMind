@@ -17,6 +17,7 @@ import WikiScreen from '../features/wiki/WikiScreen'
 import GraphScreen from '../features/graph/GraphScreen'
 import type { KnowledgeBase } from '../shared/api/types'
 import { useCredentials } from '../features/auth/credentials'
+import { AccessProvider, useMe } from '../features/auth/access'
 
 export default function App() {
   const prefs = usePreferences()
@@ -31,6 +32,7 @@ export default function App() {
 
   const api = useMemo(() => createApi({ apiKey, server: cred.server }), [apiKey, cred.server])
   const { kbs, loaded, error, reload } = useKnowledgeBases(api, !!apiKey)
+  const access = useMe(api, cred.status === 'unlocked' && !!apiKey)
   const kb = kbs.find((k) => k.slug === kbSlug) ?? null
 
   // Mantém uma pasta válida selecionada.
@@ -84,6 +86,14 @@ export default function App() {
     )
   } else if (!loaded) {
     content = <div className="muted" role="status">Carregando…</div>
+  } else if (!kb && !access.can('admin')) {
+    content = (
+      <Card>
+        <EmptyState icon="folder-forbid-line" title="Nenhuma pasta para esta chave">
+          Esta chave não pode criar pastas. Peça a quem administra o servidor uma pasta para você ou uma chave com o papel admin.
+        </EmptyState>
+      </Card>
+    )
   } else if (!kb) {
     content = (
       <Card className="welcome-card" >
@@ -111,6 +121,7 @@ export default function App() {
 
   const fill = (section === 'chat' || section === 'search') && kb && !error
   return (
+    <AccessProvider value={access}>
     <div className={['shell', navOpen && 'nav-open', collapsed && 'collapsed'].filter(Boolean).join(' ')}>
       <Sidebar
         kbs={kbs}
@@ -124,7 +135,7 @@ export default function App() {
           setNavOpen(false)
         }}
         onSection={go}
-        onCreateKb={() => setCreating(true)}
+        onCreateKb={access.can('admin') ? () => setCreating(true) : undefined}
       />
       <div className="scrim" onClick={() => setNavOpen(false)} />
       <div className="main">
@@ -135,5 +146,6 @@ export default function App() {
       </div>
       {creating && <CreateKnowledgeBaseModal api={api} onClose={() => setCreating(false)} onCreated={onCreated} />}
     </div>
+    </AccessProvider>
   )
 }

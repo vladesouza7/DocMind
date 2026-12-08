@@ -16,6 +16,7 @@ import ScopeMenu, { useScope } from './ScopeMenu'
 import GenerateWikiModal from '../wiki/GenerateWikiModal'
 import { selectWikiPage, useWikiAvailable } from '../wiki/wikiState'
 import type { Filters } from '../../shared/api/types'
+import { useAccess } from '../auth/access'
 
 // Uma saudação, um agradecimento, um elogio ou uma despedida (ADR-0036): o servidor responde sem
 // buscar nos documentos, com grounded false e sem fontes. Não é um "não encontrei".
@@ -86,6 +87,7 @@ async function findRelated(api: Api, slug: string, q: string, filters: Filters |
 
 export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: KnowledgeBase; onGoDocs: () => void }) {
   const toast = useToast()
+  const canWriteWiki = useAccess().can('writer')
   const chat = useChats(kb.slug)
   const docNames = useDocNames(kb.slug)
   const scopeState = useScope(api, kb.slug)
@@ -388,7 +390,7 @@ export default function ChatPage({ api, kb, onGoDocs }: { api: Api; kb: Knowledg
                         <button type="button" className="icon-btn sm" aria-label="Perguntar de novo" title="Perguntar de novo" onClick={() => retry(i)} disabled={loading}>
                           <Icon name="refresh-line" />
                         </button>
-                        {wiki && !m.social && !m.error && messages[i - 1]?.role === 'user' && (
+                        {wiki && canWriteWiki && !m.social && !m.error && messages[i - 1]?.role === 'user' && (
                           <button
                             type="button"
                             className="icon-btn sm"

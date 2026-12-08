@@ -10,6 +10,8 @@ import { useToast } from '../../shared/ui/Toast'
 import { useDocNames } from '../documents/useDocNames'
 import { FINAL_JOB, jobFailure } from '../documents/jobMessages'
 import GraphView, { colorOf } from './GraphView'
+import { useAccess } from '../auth/access'
+import { useStored } from '../../shared/hooks/useStored'
 import { Description } from './Description'
 
 const MODES = [
@@ -29,7 +31,7 @@ interface GraphConfig {
 }
 
 // Os documentos desta pasta enviados por este navegador (gravados pela tela Documentos).
-function graphJobsOf(slug: string): { title: string; jobId: string }[] {
+function uploadJobsOf(slug: string): Tracked[] {
   try {
     const docs = JSON.parse(localStorage.getItem(`vrag.docs.${slug}`) || '[]') as LocalDoc[]
     return docs.filter((d) => d.graphJobId).map((d) => ({ title: d.title, jobId: d.graphJobId! }))
@@ -38,17 +40,39 @@ function graphJobsOf(slug: string): { title: string; jobId: string }[] {
   }
 }
 
-/** Andamento da extração do grafo dos arquivos enviados. Uma falha não tira o documento do chat. */
-function GraphJobs({ api, slug }: { api: Api; slug: string }) {
+interface Tracked {
+  jobId: string
+  /** Sem título, o nome vem do documento da tarefa. */
+  title?: string
+}
+
+/** Tarefas da última remontagem do grafo desta pasta, guardadas neste navegador. */
+const reindexKey = (slug: string) => `vrag.graphReindex.${slug}`
+
+/** Andamento das tarefas do grafo. Uma falha não tira o documento do chat. */
+function GraphJobs({ api, slug, tracked, label, unit, onDismiss }: {
+  api: Api
+  slug: string
+  tracked: Tracked[]
+  label: string
+  unit: [string, string]
+  onDismiss?: () => void
+}) {
+  const docNames = useDocNames(slug)
   const [jobs, setJobs] = useState<{ title: string; job: Job | null }[]>([])
   const [loading, setLoading] = useState(false)
+  const ids = tracked.map((t) => t.jobId).join(',')
   const refresh = useCallback(async () => {
-    const list = graphJobsOf(slug)
-    if (!list.length) return setJobs([])
+    if (!tracked.length) return setJobs([])
     setLoading(true)
-    setJobs(await Promise.all(list.map(async (d) => ({ title: d.title, job: await api.getJob(d.jobId).catch(() => null) }))))
+    setJobs(await Promise.all(tracked.map(async (t) => {
+      const job = await api.getJob(t.jobId).catch(() => null)
+      const docId = typeof job?.input.document_id === 'string' ? job.input.document_id : ''
+      return { title: t.title ?? docNames.nameOf(docId, 'Documento'), job }
+    })))
     setLoading(false)
-  }, [api, slug])
+    // Refaz só quando a lista de tarefas muda; o nome do documento é lido na hora.
+  }, [api, ids])
   useEffect(() => {
     refresh()
   }, [refresh])
@@ -62,16 +86,21 @@ function GraphJobs({ api, slug }: { api: Api; slug: string }) {
   if (!jobs.length) return null
   const done = jobs.filter((j) => j.job?.status === 'succeeded').length
   const failed = jobs.filter((j) => j.job && (j.job.status === 'failed' || j.job.status === 'cancelled'))
+  const lost = jobs.filter((j) => !j.job).length
   return (
-    <Card className="card-pad graph-jobs">
+    <Card className="card-pad graph-jobs" aria-live="polite">
       <div className="row" style={{ gap: '0.75rem' }}>
-        <Icon name={running ? 'loader-4-line' : 'checkbox-circle-line'} className={running ? 'spin' : ''} />
+        <Icon name={running ? 'loader-4-line' : failed.length ? 'error-warning-line' : 'checkbox-circle-line'} className={running ? 'spin' : ''} />
         <span className="grow">
-          <b>Grafo: {done} de {plural(jobs.length, 'arquivo pronto', 'arquivos prontos')}</b>
+          <b>{label}: {done} de {plural(jobs.length, unit[0], unit[1])}</b>
           {running > 0 && `, ${running} em processamento`}
-          {failed.length > 0 && `, ${failed.length} com falha`}.
+          {failed.length > 0 && `, ${failed.length} com falha`}
+          {lost > 0 && `, ${lost} sem informação`}.
         </span>
         <Button size="sm" icon="refresh-line" loading={loading} onClick={refresh}>Atualizar</Button>
+        {onDismiss && !running && (
+          <button type="button" className="icon-btn sm" aria-label="Fechar o andamento" title="Fechar" onClick={onDismiss}><Icon name="close-line" /></button>
+        )}
       </div>
       {failed.map(({ title, job }) => {
         const f = jobFailure(job!)
@@ -90,6 +119,7 @@ function GraphJobs({ api, slug }: { api: Api; slug: string }) {
 export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }) {
   const toast = useToast()
   const docNames = useDocNames(kb.slug)
+  const [uploads] = useState(() => uploadJobsOf(kb.slug))
   const config = kb.config as { graph?: GraphConfig; retrieval?: { retrievers?: string[] } }
   const graph = config.graph ?? {}
   const inChat = (config.retrieval?.retrievers ?? []).includes('graph')
@@ -101,6 +131,8 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
   const [loading, setLoading] = useState(false)
   const [reindex, setReindex] = useState<GraphReindexOut | null>(null)
   const [reindexing, setReindexing] = useState(false)
+  const [reindexJobs, setReindexJobs] = useStored<string[]>(reindexKey(kb.slug), [])
+  const canReindex = useAccess().can('admin')
 
   async function search(e: React.FormEvent) {
     e.preventDefault()
@@ -139,6 +171,7 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
     try {
       const out = await api.graphReindex(kb.slug, true)
       toast('success', `Remontagem iniciada: ${plural(out.jobs, 'tarefa criada', 'tarefas criadas')}.`)
+      setReindexJobs(out.job_ids ?? [])
       setReindex(null)
     } catch (err) {
       toast('error', friendlyError(err))
@@ -154,7 +187,7 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
           <h1>Grafo de conhecimento</h1>
           <p className="docs-count">Pessoas, lugares, assuntos e as relações entre eles, extraídos dos documentos.</p>
         </div>
-        {graph.enabled && (
+        {graph.enabled && canReindex && (
           <div className="docs-actions">
             <Button icon="restart-line" loading={reindexing && !reindex} onClick={previewReindex}>Remontar o grafo</Button>
           </div>
@@ -177,7 +210,15 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
         </Alert>
       )}
 
-      <GraphJobs api={api} slug={kb.slug} />
+      <GraphJobs
+        api={api}
+        slug={kb.slug}
+        tracked={reindexJobs.map((jobId) => ({ jobId }))}
+        label="Remontagem do grafo"
+        unit={['documento pronto', 'documentos prontos']}
+        onDismiss={() => setReindexJobs([])}
+      />
+      <GraphJobs api={api} slug={kb.slug} tracked={uploads} label="Grafo" unit={['arquivo pronto', 'arquivos prontos']} />
 
       <form className="search-box graph-search" onSubmit={search} role="search">
         <div className="search-row">

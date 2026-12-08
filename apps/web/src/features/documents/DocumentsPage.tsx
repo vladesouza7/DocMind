@@ -11,6 +11,7 @@ import { FILE_KEY, OKF_EXAMPLE, newFileId } from '../../shared/lib/okf'
 import { useDocNames } from './useDocNames'
 import { downloadText } from '../../shared/lib/download'
 import { FINAL_JOB as FINAL, graphJobOf, jobFailure } from './jobMessages'
+import { useAccess } from '../auth/access'
 
 // Separa o nome da extensão (".pdf", ".md"…): ao renomear, só o nome muda.
 const EXT = /\.[a-z0-9]{1,8}$/i
@@ -85,6 +86,9 @@ function fromJob(job: Job): Pick<LocalDoc, 'jobStatus' | 'error' | 'errorDetail'
 
 export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase }) {
   const toast = useToast()
+  const access = useAccess()
+  const canUpload = access.can('writer')
+  const canDelete = access.can('admin')
   const [docs, setDocs] = useStored<LocalDoc[]>(`vrag.docs.${kb.slug}`, [])
   const [over, setOver] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -254,6 +258,7 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
     <div
       className="docs-page"
       onDragOver={(e) => {
+        if (!canUpload) return
         e.preventDefault()
         setOver(true)
       }}
@@ -263,7 +268,7 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
       onDrop={(e) => {
         e.preventDefault()
         setOver(false)
-        upload(e.dataTransfer.files)
+        if (canUpload) upload(e.dataTransfer.files)
       }}
     >
       <header className="docs-head">
@@ -282,10 +287,14 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
               <input placeholder="Procurar arquivo" aria-label="Procurar documento pelo nome" value={filter} onChange={(e) => setFilter(e.target.value)} />
             </div>
           )}
-          <input ref={inputRef} id="file-input" type="file" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
-          <Button variant="primary" icon={busy ? undefined : 'upload-2-line'} loading={busy} onClick={() => inputRef.current?.click()}>
-            {busy ? `Enviando ${Math.min(progress!.done + 1, progress!.total)} de ${progress!.total}` : 'Enviar arquivos'}
-          </Button>
+          {canUpload && (
+            <>
+              <input ref={inputRef} id="file-input" type="file" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
+              <Button variant="primary" icon={busy ? undefined : 'upload-2-line'} loading={busy} onClick={() => inputRef.current?.click()}>
+                {busy ? `Enviando ${Math.min(progress!.done + 1, progress!.total)} de ${progress!.total}` : 'Enviar arquivos'}
+              </Button>
+            </>
+          )}
         </div>
       </header>
 
@@ -295,10 +304,16 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
         </Alert>
       )}
 
-      <button type="button" className={over ? 'dropline over' : 'dropline'} onClick={() => inputRef.current?.click()} disabled={busy}>
-        <Icon name={busy ? 'loader-4-line' : 'upload-cloud-2-line'} className={busy ? 'spin' : ''} />
-        {over ? 'Solte para enviar' : busy ? 'Enviando arquivos…' : 'Arraste arquivos para cá ou clique para escolher'}
-      </button>
+      {canUpload ? (
+        <button type="button" className={over ? 'dropline over' : 'dropline'} onClick={() => inputRef.current?.click()} disabled={busy}>
+          <Icon name={busy ? 'loader-4-line' : 'upload-cloud-2-line'} className={busy ? 'spin' : ''} />
+          {over ? 'Solte para enviar' : busy ? 'Enviando arquivos…' : 'Arraste arquivos para cá ou clique para escolher'}
+        </button>
+      ) : (
+        <Alert tone="info" title="Esta chave só lê os documentos.">
+          Para enviar arquivos, conecte com uma chave que tenha o papel writer ou admin.
+        </Alert>
+      )}
 
       <Disclosure title="Documento OKF: Markdown com tipo, status e título" icon="file-list-3-line">
         <p className="small muted">
@@ -378,7 +393,9 @@ export default function DocumentsPage({ api, kb }: { api: Api; kb: KnowledgeBase
                 <div className="doc-actions">
                   <button type="button" className="icon-btn sm" onClick={() => open(d)} aria-label={`Abrir ${nameOf(d)}`} title="Abrir"><Icon name="eye-line" /></button>
                   <button type="button" className="icon-btn sm" onClick={() => startRename(d)} aria-label={`Renomear ${nameOf(d)}`} title="Renomear"><Icon name="pencil-line" /></button>
-                  <button type="button" className="icon-btn sm danger" onClick={() => askDelete(d)} aria-label={`Excluir ${nameOf(d)}`} title="Excluir"><Icon name="delete-bin-6-line" /></button>
+                  {canDelete && (
+                    <button type="button" className="icon-btn sm danger" onClick={() => askDelete(d)} aria-label={`Excluir ${nameOf(d)}`} title="Excluir"><Icon name="delete-bin-6-line" /></button>
+                  )}
                 </div>
               </li>
             )

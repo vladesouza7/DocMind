@@ -25,7 +25,8 @@ interface Props {
   onToggleCollapse: () => void
   onSelectKb: (slug: string) => void
   onSection: (s: Section) => void
-  onCreateKb: () => void
+  /** Ausente quando a chave não pode criar pastas. */
+  onCreateKb?: () => void
 }
 
 function FolderSwitcher({ kbs, kb, collapsed, onSelectKb, onCreateKb }: Pick<Props, 'kbs' | 'kb' | 'collapsed' | 'onSelectKb' | 'onCreateKb'>) {
@@ -66,18 +67,20 @@ function FolderSwitcher({ kbs, kb, collapsed, onSelectKb, onCreateKb }: Pick<Pro
               <span className="end">{plural(k.document_count, 'doc.', 'docs.')}</span>
             </button>
           ))}
-          {kbs.length > 0 && <div className="menu-sep" />}
-          <button
-            className="menu-item"
-            role="menuitem"
-            onClick={() => {
-              close()
-              onCreateKb()
-            }}
-          >
-            <Icon name="folder-add-line" />
-            Criar nova pasta
-          </button>
+          {onCreateKb && kbs.length > 0 && <div className="menu-sep" />}
+          {onCreateKb && (
+            <button
+              className="menu-item"
+              role="menuitem"
+              onClick={() => {
+                close()
+                onCreateKb()
+              }}
+            >
+              <Icon name="folder-add-line" />
+              Criar nova pasta
+            </button>
+          )}
         </div>
       )}
     </div>
