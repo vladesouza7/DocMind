@@ -88,7 +88,7 @@ export default function Sidebar({ kbs, kb, section, status, collapsed, onToggleC
   const statusText = status === 'ok' ? 'Conectado ao servidor' : status === 'err' ? 'Sem conexão com o servidor' : 'Não configurado'
   return (
     <aside className="sidebar" aria-label="Menu principal">
-      <div className="brand">
+      <div className="sidebar-brand">
         <span className="brand-mark mascot"><Mascot size={36} /></span>
         <span className="brand-text">
           <b>DocMind</b>

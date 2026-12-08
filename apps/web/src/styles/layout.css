@@ -8,14 +8,14 @@
   border-right: 1px solid var(--sidebar-border);
   transition: width 0.24s cubic-bezier(0.2, 0, 0, 1), transform 0.24s ease;
 }
-.brand { display: flex; align-items: center; gap: 0.75rem; height: var(--topbar-h); padding: 0 0.875rem 0 1.125rem; flex-shrink: 0; }
+.sidebar-brand { display: flex; align-items: center; gap: 0.75rem; height: var(--topbar-h); padding: 0 0.875rem 0 1.125rem; flex-shrink: 0; }
 .brand-mark {
   width: 2.25rem; height: 2.25rem; border-radius: var(--r); display: grid; place-items: center; font-size: 1.2rem; flex-shrink: 0;
   background: var(--gradient); color: #fff; box-shadow: var(--shadow-brand);
 }
 .brand-text { min-width: 0; flex: 1; }
-.brand b { display: block; font-size: 1.0625rem; letter-spacing: -0.01em; color: var(--sidebar-heading); }
-.brand small { display: block; font-size: 0.75rem; color: var(--sidebar-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-brand b { display: block; font-size: 1.0625rem; letter-spacing: -0.01em; color: var(--sidebar-heading); }
+.sidebar-brand small { display: block; font-size: 0.75rem; color: var(--sidebar-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .collapse-btn { color: var(--sidebar-muted); }
 .collapse-btn:hover { color: var(--sidebar-heading); background: var(--sidebar-hover); }
 
@@ -58,7 +58,7 @@
 .scrim { display: none; }
 
 /* Sidebar recolhida: só ícones */
-.shell.collapsed .brand { padding: 0; justify-content: center; }
+.shell.collapsed .sidebar-brand { padding: 0; justify-content: center; }
 .shell.collapsed .brand-mark, .shell.collapsed .brand-text,
 .shell.collapsed .side-label, .shell.collapsed .nav-text, .shell.collapsed .folder-text,
 .shell.collapsed .folder-btn > i, .shell.collapsed .foot-text { display: none; }
@@ -92,7 +92,7 @@
 
 @media (max-width: 60rem) {
   .shell, .shell.collapsed { --sw: var(--sidebar-w); }
-  .shell.collapsed .brand { padding: 0 0.875rem 0 1.125rem; justify-content: flex-start; }
+  .shell.collapsed .sidebar-brand { padding: 0 0.875rem 0 1.125rem; justify-content: flex-start; }
   .shell.collapsed .brand-mark { display: grid; }
   .shell.collapsed .brand-text, .shell.collapsed .side-label, .shell.collapsed .folder-text, .shell.collapsed .foot-text { display: block; }
   .shell.collapsed .nav-text { display: inline; }
