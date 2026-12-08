@@ -1,12 +1,30 @@
 import { useMemo, useState } from 'react'
 import type { GraphEntity, GraphRelation } from '../../shared/api/types'
 import { Description } from './Description'
-import { hash, layout, short } from './layout'
+import { layout, short } from './layout'
 
-// Cores por tipo de entidade (as mesmas nos temas claro e escuro).
-const PALETTE = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6', '#ec4899']
+// Cor de cada tipo de entidade: uma das 8 cores da paleta categórica (tokens --graph-1 a --graph-8,
+// com tons próprios nos temas claro e escuro). A cor segue o tipo, nunca a ordem no resultado.
+// As cores mais parecidas entre si ficaram com tipos que raramente aparecem juntos. Os tipos
+// raros (objeto natural, método, dado) e "outro" ficam em cinza. Nomes em português e em inglês.
+const TYPE_SLOT: Record<string, number> = {
+  pessoa: 1, person: 1,
+  criatura: 2, creature: 2,
+  organizacao: 3, organization: 3,
+  local: 4, location: 4,
+  conceito: 5, concept: 5,
+  artefato: 6, artifact: 6,
+  conteudo: 7, content: 7,
+  evento: 8, event: 8,
+}
 
-export const colorOf = (type: string) => PALETTE[hash(type.toLowerCase() || '?') % PALETTE.length]
+/** Posição do tipo na paleta (1 a 8), sem acentos nem maiúsculas; 0 = cinza. */
+const slotOf = (type: string) => TYPE_SLOT[type.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()] ?? 0
+
+export const colorOf = (type: string) => {
+  const slot = slotOf(type)
+  return slot ? `var(--graph-${slot})` : 'var(--graph-other)'
+}
 
 /** Desenho das entidades (nós) e relações (arestas) devolvidas pela busca no grafo. */
 export default function GraphView({ entities, relations }: { entities: GraphEntity[]; relations: GraphRelation[] }) {
@@ -28,6 +46,9 @@ export default function GraphView({ entities, relations }: { entities: GraphEnti
   }, [focus, relations])
   const maxW = Math.max(1, ...relations.map((r) => r.weight || 1))
   const types = [...new Set(nodes.map((v) => v.type).filter(Boolean))]
+  // Legenda na ordem da paleta; os tipos em cinza dividem um único item.
+  const colored = types.filter(slotOf).sort((a, b) => slotOf(a) - slotOf(b))
+  const gray = types.filter((t) => !slotOf(t))
   const sel = active ? pos.get(active) : null
   const selRelations = active ? relations.filter((r) => r.source === active || r.target === active) : []
 
@@ -79,7 +100,7 @@ export default function GraphView({ entities, relations }: { entities: GraphEnti
                   }}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setActive(active === v.id ? null : v.id))}
                 >
-                  <circle r={r} fill={colorOf(v.type)} />
+                  <circle r={r} style={{ fill: colorOf(v.type) }} />
                   <text y={r + 13}>{short(v.id)}</text>
                   <title>{v.id}</title>
                 </g>
@@ -90,9 +111,10 @@ export default function GraphView({ entities, relations }: { entities: GraphEnti
       </div>
       {types.length > 0 && (
         <div className="graph-legend" aria-label="Tipos de entidade">
-          {types.map((t) => (
+          {colored.map((t) => (
             <span key={t}><i style={{ background: colorOf(t) }} />{t}</span>
           ))}
+          {gray.length > 0 && <span><i style={{ background: colorOf('') }} />{gray.join(', ')}</span>}
         </div>
       )}
       {sel && (

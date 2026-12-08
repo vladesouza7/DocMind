@@ -64,6 +64,16 @@ html[data-theme='light'] {
   --shadow-lg: 0 16px 48px rgba(17, 24, 39, 0.16);
   --shadow-brand: 0 6px 20px rgba(79, 70, 229, 0.28);
   --overlay: rgba(15, 17, 26, 0.45);
+  /* Grafo: uma cor por tipo de entidade (paleta categórica validada; tipos raros e "outro" em cinza). */
+  --graph-1: #257de0;
+  --graph-2: #f47230;
+  --graph-3: #00b894;
+  --graph-4: #f2a600;
+  --graph-5: #ee7fac;
+  --graph-6: #008a17;
+  --graph-7: #6a4ce2;
+  --graph-8: #ec4647;
+  --graph-other: #8a8f98;
 }
 
 html[data-theme='dark'] {
@@ -103,4 +113,14 @@ html[data-theme='dark'] {
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
   --shadow-brand: 0 6px 20px rgba(109, 104, 245, 0.3);
   --overlay: rgba(0, 0, 0, 0.6);
+  /* Grafo: os mesmos tons, ajustados para o fundo escuro. */
+  --graph-1: #338ced;
+  --graph-2: #e76624;
+  --graph-3: #00a888;
+  --graph-4: #d28e05;
+  --graph-5: #e24d8b;
+  --graph-6: #0aac23;
+  --graph-7: #9887ef;
+  --graph-8: #eb6263;
+  --graph-other: #767d89;
 }
