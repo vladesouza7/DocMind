@@ -4,7 +4,7 @@ import { friendlyError } from '../../shared/lib/errors'
 import { plural } from '../../shared/lib/format'
 import { cleanText } from '../../shared/lib/text'
 import type { GraphMode, GraphReindexOut, GraphSearchOut, Job, KnowledgeBase, LocalDoc } from '../../shared/api/types'
-import { Alert, Badge, Button, Card, Icon, Modal } from '../../shared/ui'
+import { Alert, Badge, Button, Card, EmptyState, Icon, Modal } from '../../shared/ui'
 import ChipMenu from '../../shared/ui/ChipMenu'
 import { useToast } from '../../shared/ui/Toast'
 import { useDocNames } from '../documents/useDocNames'
@@ -104,8 +104,13 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
 
   async function search(e: React.FormEvent) {
     e.preventDefault()
-    const q = query.trim()
+    await runSearch(query)
+  }
+
+  async function runSearch(term: string) {
+    const q = term.trim()
     if (!q) return
+    setQuery(q)
     setLoading(true)
     setError(null)
     try {
@@ -190,6 +195,22 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
       </form>
 
       {error && <Alert>{error}</Alert>}
+
+      {!result && !error && graph.enabled && (
+        // Antes da primeira busca a tela não tem o que desenhar: diz o que fazer e sugere a pasta.
+        <EmptyState
+          icon="share-circle-line"
+          title="Busque um termo para ver o grafo"
+          actions={
+            <Button icon="search-line" loading={loading} onClick={() => runSearch(kb.name)}>
+              Buscar “{kb.name}”
+            </Button>
+          }
+        >
+          O desenho mostra as pessoas, os lugares e os assuntos ligados à busca e as relações entre eles. Digite uma
+          pergunta ou um nome na caixa acima.
+        </EmptyState>
+      )}
 
       {result && (
         <>
