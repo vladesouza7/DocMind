@@ -485,7 +485,8 @@
 .graph-search { margin-top: 0.25rem; }
 .graph-card { overflow: hidden; }
 .graph-view { position: relative; }
-.graph-view svg { display: block; width: 100%; height: auto; max-height: 70vh; background: radial-gradient(circle at 50% 40%, var(--surface) 0%, var(--surface-2) 100%); }
+.graph-canvas { overflow-x: auto; }
+.graph-view svg { display: block; width: 100%; min-width: 45rem; height: auto; background: radial-gradient(circle at 50% 40%, var(--surface) 0%, var(--surface-2) 100%); }
 .graph-edges line { stroke: var(--border-strong); stroke-linecap: round; transition: opacity var(--t); }
 .graph-edges line.dim { opacity: 0.12; }
 .graph-node { cursor: pointer; outline: none; transition: opacity var(--t); }
