@@ -53,7 +53,7 @@ O filtro de arquivos usa a chave de metadados `chat_file_id`, gravada em cada en
 ## Testes
 
 ```bash
-make test   # pytest do backend e verificação de tipos da interface
+make test   # pytest do backend; tipos e testes (Vitest) da interface
 make lint   # ruff no backend
 ```
 

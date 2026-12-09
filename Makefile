@@ -20,7 +20,7 @@ dev-web:
 
 test:
 	cd apps/api && uv run pytest
-	cd apps/web && npx tsc -b
+	cd apps/web && npx tsc -b && npm test
 
 lint:
 	cd apps/api && uv run ruff check . && uv run ruff format --check .
