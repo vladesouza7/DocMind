@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Api } from '../../shared/api/client'
 import { friendlyError } from '../../shared/lib/errors'
 import { plural } from '../../shared/lib/format'
@@ -133,26 +133,37 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
   const [reindexing, setReindexing] = useState(false)
   const [reindexJobs, setReindexJobs] = useStored<string[]>(reindexKey(kb.slug), [])
   const canReindex = useAccess().can('admin')
+  const lastSearch = useRef(0) // número da última busca: a resposta de uma busca anterior é descartada
 
   async function search(e: React.FormEvent) {
     e.preventDefault()
     await runSearch(query)
   }
 
-  async function runSearch(term: string) {
+  async function runSearch(term: string, searchMode = mode) {
     const q = term.trim()
     if (!q) return
+    const id = ++lastSearch.current
     setQuery(q)
     setLoading(true)
     setError(null)
     try {
-      setResult(await api.graphSearch(kb.slug, q, (mode || null) as GraphMode | null, null))
+      const out = await api.graphSearch(kb.slug, q, (searchMode || null) as GraphMode | null, null)
+      if (id !== lastSearch.current) return
+      setResult(out)
       setSearched(q)
     } catch (err) {
-      setError(friendlyError(err))
+      if (id === lastSearch.current) setError(friendlyError(err))
     } finally {
-      setLoading(false)
+      if (id === lastSearch.current) setLoading(false)
     }
+  }
+
+  // Com um resultado na tela, trocar o modo refaz a busca: o desenho não fica com o modo antigo.
+  function changeMode(next: string) {
+    if (next === mode) return
+    setMode(next)
+    if (result || error) void runSearch(query || searched, next)
   }
 
   async function previewReindex() {
@@ -227,7 +238,7 @@ export default function GraphScreen({ api, kb }: { api: Api; kb: KnowledgeBase }
           <input id="graph-q" placeholder="Uma pergunta ou um termo, como o nome de uma pessoa ou de um assunto" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
         </div>
         <div className="composer-bar">
-          <ChipMenu icon="route-line" label="Modo da busca" value={mode} onChange={setMode} options={MODES} />
+          <ChipMenu icon="route-line" label="Modo da busca" value={mode} onChange={changeMode} options={MODES} />
           <span className="grow" />
           <button type="submit" className="send-btn" disabled={!query.trim() || loading} aria-label="Buscar no grafo" title="Buscar no grafo">
             <Icon name={loading ? 'loader-4-line' : 'arrow-up-line'} className={loading ? 'spin' : ''} />
