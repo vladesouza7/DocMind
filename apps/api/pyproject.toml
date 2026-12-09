@@ -14,6 +14,7 @@ docmind-api = "docmind_api.__main__:main"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "pytest>=8.3",
     "ruff>=0.8",
 ]
