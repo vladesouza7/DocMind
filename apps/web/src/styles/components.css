@@ -213,7 +213,20 @@
 .md { font-size: 1rem; line-height: 1.75; word-break: break-word; }
 .md > * + * { margin-top: 0.75rem; }
 .md p { white-space: pre-wrap; }
+.md h3 { font-size: 1.125rem; margin-top: 1.5rem; }
 .md h4 { font-size: 1rem; margin-top: 1rem; }
+.md > h3:first-child, .md > h4:first-child { margin-top: 0; }
+.md em { font-style: italic; }
+/* Fontes de uma página da wiki: as notas [^1] do fim do texto. */
+.md .notes { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.875rem; }
+.md .notes h4 { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.md .notes ul { list-style: none; padding: 0; gap: 0.25rem; }
+.md .notes li { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0.375rem; margin: 0 -0.375rem; border-radius: var(--r-sm); scroll-margin: 6rem; }
+.md .notes li .cite { flex: none; cursor: default; }
+.md .notes li .cite:hover { background: var(--brand-soft); color: var(--brand-text); }
+.md .notes li.flash { animation: note-flash 1.6s ease-out; }
+@keyframes note-flash { from { background: var(--brand-soft); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .md .notes li.flash { animation: none; background: var(--brand-soft); } }
 .md ul, .md ol { margin: 0; padding-left: 1.375rem; display: flex; flex-direction: column; gap: 0.375rem; }
 .md li::marker { color: var(--brand-text); font-weight: 650; }
 .md strong { color: var(--heading); font-weight: 700; }

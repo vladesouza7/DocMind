@@ -12,6 +12,7 @@ import RichText from '../chat/RichText'
 import GenerateWikiModal from './GenerateWikiModal'
 import { markWikiAvailable, wikiSelectedKey } from './wikiState'
 import { useAccess } from '../auth/access'
+import { lintMessage, typeLabel, withoutTitle } from './wikiText'
 
 const fileName = (path: string) => path.split('/').pop() || path
 
@@ -93,7 +94,7 @@ export default function WikiScreen({ api, kb }: { api: Api; kb: KnowledgeBase })
           action={<button type="button" className="icon-btn sm" aria-label="Fechar" onClick={() => setLint(null)}><Icon name="close-line" /></button>}
         >
           {lint.problems.length ? (
-            <ul className="lint-list">{lint.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+            <ul className="lint-list">{lint.problems.map((p) => <li key={p}>{lintMessage(p)}</li>)}</ul>
           ) : (
             'Nenhum problema: links, páginas órfãs, páginas vencidas e arquivos index.md e log.md estão em ordem.'
           )}
@@ -143,15 +144,16 @@ export default function WikiScreen({ api, kb }: { api: Api; kb: KnowledgeBase })
                   <h2>{current.title || fileName(current.path)}</h2>
                   {current.description && <p className="muted">{current.description}</p>}
                   <div className="row wrap" style={{ gap: '0.375rem', marginTop: '0.5rem' }}>
-                    <Badge tone="brand" icon="price-tag-3-line">{current.type}</Badge>
+                    <Badge tone="brand" icon="price-tag-3-line">{typeLabel(current.type)}</Badge>
                     <Badge icon="file-text-line">{current.path}</Badge>
                   </div>
                 </div>
                 <Button size="sm" icon="download-2-line" onClick={() => downloadText(fileName(current.path), current.content)}>Baixar .md</Button>
               </header>
               <div className="wiki-body">
-                {/* RichText monta elementos React: links e imagens do texto aparecem como texto, nada é carregado. */}
-                <RichText text={body || '(página sem conteúdo)'} />
+                {/* RichText monta elementos React: links e imagens do texto aparecem como texto, nada é carregado.
+                    As notas [^1] viram citações; o clique leva à lista de fontes no fim. */}
+                <RichText text={withoutTitle(body, current.title) || '(página sem conteúdo)'} />
               </div>
               <div className="card-pad" style={{ borderTop: '1px solid var(--border)' }}>
                 <Disclosure title="Cabeçalho OKF: fontes, geração e status" icon="code-s-slash-line">
