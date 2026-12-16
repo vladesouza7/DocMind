@@ -1,0 +1,19 @@
+# Copie para compose.override.yaml na raiz do repositório.
+# DocMind na mesma rede Podman do Vlade-RAG (rede "vlade-rag_default").
+services:
+  api:
+    environment:
+      # Direto no RAG:
+      VRAG_API_URL: http://vlade-rag_api_1:8000
+      # Ou atrás do proxy Caddy que desvia /graph/* para o graph-lite:
+      # VRAG_API_URL: http://host.docker.internal:8090
+    networks:
+      - vrag
+  web:
+    networks:
+      - vrag
+
+networks:
+  vrag:
+    external: true
+    name: vlade-rag_default
